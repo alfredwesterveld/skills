@@ -1,0 +1,4 @@
+pre-push:
+  jobs:
+    - name: artifact-pdf smoke
+      run: bun test artifact-pdf/tests/smoke.test.ts
