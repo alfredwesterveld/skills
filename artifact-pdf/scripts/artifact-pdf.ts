@@ -53,6 +53,25 @@ async function htmlToPdf(htmlPath: string, output: string): Promise<void> {
   try {
     const page = await browser.newPage();
     await page.goto(pathToFileURL(htmlPath).href, { waitUntil: "networkidle" });
+    // Claude artifacts render inside a sandboxed iframe, so outer-doc CSS can't
+    // reach the content. Loop every frame and force-expand collapsed <details>
+    // (accordions) — otherwise their answers print blank. Harmless when absent.
+    await page.waitForTimeout(1500);
+    for (const frame of page.frames()) {
+      try {
+        await frame.addStyleTag({
+          content:
+            "details>*{display:block!important;height:auto!important;overflow:visible!important;visibility:visible!important}details{page-break-inside:avoid}summary::marker,summary::-webkit-details-marker{display:none}",
+        });
+        await frame.evaluate(() => {
+          document
+            .querySelectorAll("details")
+            .forEach((d) => ((d as HTMLDetailsElement).open = true));
+        });
+      } catch {
+        // cross-origin or detached frame — nothing we can inject into; skip
+      }
+    }
     await page.emulateMedia({ media: "print" });
     await page.pdf({
       path: output,
