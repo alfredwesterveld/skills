@@ -25,6 +25,9 @@ function fail(msg: string): never {
 function parseArgs(argv: string[]): { input: string; output: string; ext: SupportedExt } {
   const [inputArg, outputArg] = argv;
   if (!inputArg) fail("usage: artifact-pdf <input.{md,html,jsx,tsx}> [output.pdf]");
+  if (/^https?:\/\//i.test(inputArg)) {
+    fail("input is a URL — this script is local-files-only. Fetch it with WebFetch first (it uses the user's claude.ai login and saves the HTML locally), then run this on that file.");
+  }
   const input = resolve(inputArg);
   if (!existsSync(input)) fail(`input not found: ${input}`);
   const ext = extname(input).toLowerCase();
