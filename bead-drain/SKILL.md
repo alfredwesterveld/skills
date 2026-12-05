@@ -1,7 +1,7 @@
 ---
 name: bead-drain
 description: Work a beads (bd) queue to exhaustion using parallel subagent lanes. Groups ready beads into lanes with disjoint file sets, dispatches one subagent per lane concurrently, verifies the merged result in the main thread, and repeats until no ready beads remain — then notifies the user and exits. Beads labelled `human` are excluded by default; `/bead-drain human` lists those instead of running anything. Pass `--best-agent` (or say "use the best agent per bead") to pick fable/opus/sonnet/haiku per lane from the bead's `Agent:` note or a cost-of-error heuristic (sonnet whenever sufficient); otherwise lanes inherit the default model. Use when the user says "work my beads", "drain the queue", "keep working beads until done", "run the beads in parallel", "what needs me?", or asks for a goal-loop over bd issues.
-allowed-tools: Bash, Read, Grep, Glob, Task, Agent, PushNotification
+allowed-tools: Bash, Read, Grep, Glob, Task, Agent, PushNotification, AskUserQuestion
 hidden: false
 ---
 
@@ -338,7 +338,8 @@ bd ready --json     # closing a bead often unblocks its dependants
 - **New ready beads** → back to step 2. Newly unblocked dependants are the normal
   case, and picking them up is the whole point of looping. Re-split lanes from
   scratch; do not reuse the previous grouping.
-- **Queue empty** → done. Go to step 9, notify, exit.
+- **Queue empty** → if `human` beads remain ready, go to step 8b first; then step 9,
+  notify, exit.
 - **Everything remaining is stuck** → done. Go to step 9, notify with the stuck
   count, exit. Never re-attempt a stuck bead in a later round; that is an infinite
   loop with extra steps.
@@ -351,6 +352,29 @@ with `/bead-drain` for the rest.
 
 Guard against a runaway: if a round closes **zero** beads, stop. Something is wrong
 with the lane split or the beads are mutually blocked — escalate rather than loop.
+
+### 8b. Only `human` beads left — ask the user (default, interactive runs)
+
+When no agent-workable bead is ready but `human` beads are — at the start (step 1
+finds nothing to dispatch) or at the end of the drain — do not just list them and
+exit. Walk the user through them with `AskUserQuestion`, highest priority first,
+at most 4 beads per call (one question per bead), at most 3 calls per run.
+
+Each question names the bead id, its title and **the exact thing only a person can
+do** (from its `BLOCKED (human):` note or description). Options:
+
+1. **"Done — close it"** → verify what you can (file, remote, `bd show`), then `bd close`.
+2. **"Here's the info — agent continues"** (user answers via Other with the value,
+   decision or confirmation) → `bd update <id> --append-notes "<answer>"`,
+   `--remove-label human`, and the bead goes into the next round. Never accept a
+   secret in chat: if the answer would be a credential, tell the user to set it
+   themselves (`pbpaste | <tool> secret put NAME`) and pick option 1 after.
+3. **"Not now"** → leave it labelled, unchanged.
+4. **"Not mine — agent can do it"** → `--remove-label human` with a note why.
+
+Any bead unlabelled by 2 or 4 → back to step 2 for one more round (round cap still
+applies). Skip this step in unattended/scripted runs and when the user is gone
+(PushNotification already sent): list the human beads in the report instead.
 
 ### 9. Notify
 
