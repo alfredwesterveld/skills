@@ -6,7 +6,7 @@ allowed-tools: Bash
 
 # beads-top — cross-project priority list
 
-One script, no LLM fan-out. Finds every `.beads` dir under `$HOME` with `fd` (~0.5 s), runs `bd --readonly ready --json` in all of them in parallel (~1-2 s), merges, sorts by priority.
+One script, no LLM fan-out. Finds every `.beads` dir under `$HOME` with `fd` (~0.5 s), runs `bd --readonly ready --json` in all of them in parallel (~2 s total), merges, sorts by priority.
 
 ```bash
 bun ~/github/alfredwesterveld/skills/beads-top/top.ts
@@ -15,7 +15,7 @@ bun ~/github/alfredwesterveld/skills/beads-top/top.ts
 Flags:
 - `--max-priority N` (default 1 → P0+P1)
 - `--limit N` (default 30, 0 = all)
-- `--per-project N` (default 3, 0 = no cap) — keeps busy projects from crowding out the rest; hidden counts go to stderr; `--json` defaults to 0
+- `--per-project N` (default 3, 0 = no cap) — keeps busy projects from crowding out the rest; hidden counts go to stderr; `--json` defaults both caps to 0
 - `--all-open` — open beads incl. blocked, not just ready
 - `--no-human` / `--human-only` — filter `human`-labelled beads
 - `--json` — machine output

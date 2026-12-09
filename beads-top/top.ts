@@ -28,8 +28,8 @@ for (let i = 0; i < args.length; i++) {
   }
 }
 const maxPrio = opt("--max-priority", 1);
-const limit = opt("--limit", 30);
-// --json defaults to no cap so machine consumers get every bead.
+const limit = opt("--limit", flag("--json") ? 0 : 30);
+// --json defaults to no cap/limit so machine consumers get every bead.
 const perProject = opt("--per-project", flag("--json") ? 0 : 3);
 const home = homedir();
 
@@ -42,7 +42,15 @@ const dirs = found.split("\n").filter(Boolean)
 
 // Dedupe copies/worktrees/snapshots by project_id; prefer a dir that holds the DB,
 // then the most recently written DB (stale copies lose), then shortest path.
-const dbMtime = (d: string) => { try { return statSync(`${d}/.beads/embeddeddolt`).mtimeMs; } catch { return -1; } };
+// Dir mtimes don't move on writes; the noms manifest does. -1 = no DB.
+const dbMtime = (d: string) => {
+  let m = -1;
+  try {
+    for (const f of new Bun.Glob("*/.dolt/noms/manifest").scanSync({ cwd: `${d}/.beads/embeddeddolt`, dot: true }))
+      m = Math.max(m, statSync(`${d}/.beads/embeddeddolt/${f}`).mtimeMs);
+  } catch {}
+  return m;
+};
 const better = (a: string, b: string) => {
   const ma = dbMtime(a), mb = dbMtime(b);
   if ((ma >= 0) !== (mb >= 0)) return ma >= 0;
