@@ -14,7 +14,7 @@ bun ~/github/alfredwesterveld/skills/beads-top/top.ts
 
 Flags:
 - `--max-priority N` (default 1 → P0+P1)
-- `--limit N` (default 30)
+- `--limit N` (default 30, 0 = all)
 - `--all-open` — open beads incl. blocked, not just ready
 - `--no-human` / `--human-only` — filter `human`-labelled beads
 - `--json` — machine output

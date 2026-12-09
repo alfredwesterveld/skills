@@ -85,7 +85,7 @@ if (flag("--human-only")) beads = beads.filter(isHuman);
 beads.sort((a, b) =>
   a.priority - b.priority || (b.updated_at ?? "").localeCompare(a.updated_at ?? "") || a.project.localeCompare(b.project));
 const total = beads.length;
-beads = beads.slice(0, limit);
+if (limit > 0) beads = beads.slice(0, limit); // 0 = unlimited, like bd
 
 if (flag("--json")) {
   console.log(JSON.stringify(beads, null, 2));
