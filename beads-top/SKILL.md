@@ -22,3 +22,5 @@ Flags:
 Excludes epics. Dedupes copies, worktrees and snapshots by `project_id` in `.beads/metadata.json` (prefers the dir holding the DB). Projects bd cannot read are listed on stderr as "skipped".
 
 Report the output as-is (one line per bead), grouped mentally by P0 first. Do not open each bead unless asked; `bd -C ~/<project> show <id>` for detail.
+
+Skipped projects carry a fix hint. `bd migrate schema` and `bd dolt start` change that project's state: suggest them, never run them unasked. Copies under `~/Downloads` are kept on purpose: dedupe picks whichever copy holds the database.

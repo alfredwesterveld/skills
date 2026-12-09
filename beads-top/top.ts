@@ -42,22 +42,38 @@ for (const dir of dirs) {
 }
 const projects = [...byId.values()];
 
+// One actionable line per failure instead of the last stderr line.
+function reason(out: string, err: string, code: number): string {
+  let msg = "";
+  try { msg = JSON.parse(out).error ?? ""; } catch {}
+  msg ||= err.split("\n").find((l) => /error/i.test(l))?.replace(/^Error:\s*/, "") ?? `exit ${code}`;
+  if (/unreachable|connection refused/.test(msg)) return "Dolt server down; fix: bd dolt start (in that dir)";
+  if (/no beads database/.test(msg)) return "no database here (.beads has config only)";
+  if (/column|schema version|behind binary/.test(msg)) return "old schema; fix: bd migrate schema (in that dir, writes)";
+  return msg;
+}
+
 type Bead = { id: string; title: string; priority: number; issue_type: string; updated_at?: string; labels?: string[]; project: string };
 
 const cmd = flag("--all-open") ? ["list", "--status", "open", "-n", "0"] : ["ready", "-n", "0"];
 const failed: string[] = [];
 const results = await Promise.all(projects.map(async (dir) => {
   const rel = relative(home, dir);
-  const p = Bun.spawn(["bd", "-C", dir, "--readonly", ...cmd, "--brief", "--exclude-type", "epic", "--json"], { stdout: "pipe", stderr: "pipe" });
+  const p = Bun.spawn(["bd", "-C", dir, "--readonly", ...cmd, "--brief", "--exclude-type", "epic", "--json"], {
+    stdout: "pipe", stderr: "pipe",
+    // Read DBs one migration ahead (written by a newer bd elsewhere); read-only, so safe.
+    env: { ...process.env, BD_IGNORE_SCHEMA_SKEW: "1" },
+  });
   const timer = setTimeout(() => p.kill(), 15000);
   const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
   const code = await p.exited;
   clearTimeout(timer);
   try {
-    if (code !== 0) throw new Error(err.trim().split("\n").pop() || `exit ${code}`);
-    return (JSON.parse(out) as Bead[]).map((b) => ({ ...b, project: rel }));
+    const data = code === 0 ? JSON.parse(out) : null;
+    if (!Array.isArray(data)) throw new Error(reason(out, err, code));
+    return (data as Bead[]).map((b) => ({ ...b, project: rel }));
   } catch (e) {
-    failed.push(`${rel}: ${(e as Error).message.slice(0, 120)}`);
+    failed.push(`${rel}: ${(e as Error).message.slice(0, 160)}`);
     return [] as Bead[];
   }
 }));
