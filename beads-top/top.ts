@@ -2,7 +2,7 @@
 // List highest-priority ready beads across every project under $HOME.
 // Usage: bun top.ts [--max-priority 1] [--limit 30] [--per-project 3] [--all-open] [--no-human] [--human-only] [--json]
 import { $ } from "bun";
-import { existsSync } from "fs";
+import { statSync } from "fs";
 import { homedir } from "os";
 import { dirname, relative } from "path";
 
@@ -18,9 +18,19 @@ const opt = (n: string, d: number) => {
   }
   return v;
 };
+const valued = ["--max-priority", "--limit", "--per-project"];
+const known = [...valued, "--all-open", "--no-human", "--human-only", "--json"];
+for (let i = 0; i < args.length; i++) {
+  if (valued.includes(args[i])) { i++; continue; }
+  if (!known.includes(args[i])) {
+    console.error(`unknown argument: ${args[i]}\nflags: ${known.join(" ")}`);
+    process.exit(2);
+  }
+}
 const maxPrio = opt("--max-priority", 1);
 const limit = opt("--limit", 30);
-const perProject = opt("--per-project", 3);
+// --json defaults to no cap so machine consumers get every bead.
+const perProject = opt("--per-project", flag("--json") ? 0 : 3);
 const home = homedir();
 
 // -I: .beads is often gitignored; fd would skip it otherwise.
@@ -30,7 +40,14 @@ const dirs = found.split("\n").filter(Boolean)
   .map((p) => dirname(p.replace(/\/$/, "")))
   .filter((p) => p !== home);
 
-// Dedupe copies/worktrees/snapshots by project_id; prefer a dir that holds the DB, then shortest path.
+// Dedupe copies/worktrees/snapshots by project_id; prefer a dir that holds the DB,
+// then the most recently written DB (stale copies lose), then shortest path.
+const dbMtime = (d: string) => { try { return statSync(`${d}/.beads/embeddeddolt`).mtimeMs; } catch { return -1; } };
+const better = (a: string, b: string) => {
+  const ma = dbMtime(a), mb = dbMtime(b);
+  if ((ma >= 0) !== (mb >= 0)) return ma >= 0;
+  return ma !== mb ? ma > mb : a.length < b.length;
+};
 const byId = new Map<string, string>();
 for (const dir of dirs) {
   let id = dir;
@@ -38,8 +55,7 @@ for (const dir of dirs) {
     id = (await Bun.file(`${dir}/.beads/metadata.json`).json()).project_id ?? dir;
   } catch {}
   const prev = byId.get(id);
-  const score = (d: string) => (existsSync(`${d}/.beads/embeddeddolt`) ? 0 : 1000) + d.length;
-  if (!prev || score(dir) < score(prev)) byId.set(id, dir);
+  if (!prev || better(dir, prev)) byId.set(id, dir);
 }
 const projects = [...byId.values()];
 

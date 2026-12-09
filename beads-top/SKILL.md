@@ -15,12 +15,12 @@ bun ~/github/alfredwesterveld/skills/beads-top/top.ts
 Flags:
 - `--max-priority N` (default 1 → P0+P1)
 - `--limit N` (default 30, 0 = all)
-- `--per-project N` (default 3, 0 = no cap) — keeps busy projects from crowding out the rest; hidden counts go to stderr
+- `--per-project N` (default 3, 0 = no cap) — keeps busy projects from crowding out the rest; hidden counts go to stderr; `--json` defaults to 0
 - `--all-open` — open beads incl. blocked, not just ready
 - `--no-human` / `--human-only` — filter `human`-labelled beads
 - `--json` — machine output
 
-Excludes epics. Dedupes copies, worktrees and snapshots by `project_id` in `.beads/metadata.json` (prefers the dir holding the DB). Projects bd cannot read are listed on stderr as "skipped".
+Excludes epics. Dedupes copies, worktrees and snapshots by `project_id` in `.beads/metadata.json` (prefers the dir holding the most recently written DB). Unknown flags exit 2. Projects bd cannot read are listed on stderr as "skipped".
 
 Report the output as-is (one line per bead), grouped mentally by P0 first. Do not open each bead unless asked; `bd -C ~/<project> show <id>` for detail.
 
