@@ -1,6 +1,6 @@
 ---
 name: beads-top
-description: List the highest-priority beads (bd) across ALL projects on this machine, not just the current folder. Use when the user asks "what's most important across my projects", "top beads everywhere", "highest priority beads", "what should I work on next" (globally), or "/beads-top".
+description: List the highest-priority beads (bd) across ALL projects on this machine, not just the current folder. Use when the user asks "what's most important across my projects", "top beads everywhere", "highest priority beads", "what should I work on next" (globally), "most urgent tasks/issues in all my repos", "which project needs attention", or "/beads-top".
 allowed-tools: Bash
 ---
 
@@ -15,6 +15,7 @@ bun ~/github/alfredwesterveld/skills/beads-top/top.ts
 Flags:
 - `--max-priority N` (default 1 → P0+P1)
 - `--limit N` (default 30, 0 = all)
+- `--per-project N` (default 3, 0 = no cap) — keeps busy projects from crowding out the rest; hidden counts go to stderr
 - `--all-open` — open beads incl. blocked, not just ready
 - `--no-human` / `--human-only` — filter `human`-labelled beads
 - `--json` — machine output

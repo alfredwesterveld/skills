@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // List highest-priority ready beads across every project under $HOME.
-// Usage: bun top.ts [--max-priority 1] [--limit 30] [--all-open] [--no-human] [--human-only] [--json]
+// Usage: bun top.ts [--max-priority 1] [--limit 30] [--per-project 3] [--all-open] [--no-human] [--human-only] [--json]
 import { $ } from "bun";
 import { existsSync } from "fs";
 import { homedir } from "os";
@@ -20,6 +20,7 @@ const opt = (n: string, d: number) => {
 };
 const maxPrio = opt("--max-priority", 1);
 const limit = opt("--limit", 30);
+const perProject = opt("--per-project", 3);
 const home = homedir();
 
 // -I: .beads is often gitignored; fd would skip it otherwise.
@@ -64,13 +65,14 @@ const results = await Promise.all(projects.map(async (dir) => {
     // Read DBs one migration ahead (written by a newer bd elsewhere); read-only, so safe.
     env: { ...process.env, BD_IGNORE_SCHEMA_SKEW: "1" },
   });
-  const timer = setTimeout(() => p.kill(), 15000);
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; p.kill(); }, 15000);
   const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
   const code = await p.exited;
   clearTimeout(timer);
   try {
     const data = code === 0 ? JSON.parse(out) : null;
-    if (!Array.isArray(data)) throw new Error(reason(out, err, code));
+    if (!Array.isArray(data)) throw new Error(timedOut ? "timed out after 15 s" : reason(out, err, code));
     return (data as Bead[]).map((b) => ({ ...b, project: rel }));
   } catch (e) {
     failed.push(`${rel}: ${(e as Error).message.slice(0, 160)}`);
@@ -85,6 +87,18 @@ if (flag("--human-only")) beads = beads.filter(isHuman);
 beads.sort((a, b) =>
   a.priority - b.priority || (b.updated_at ?? "").localeCompare(a.updated_at ?? "") || a.project.localeCompare(b.project));
 const total = beads.length;
+// Cap per project so a few busy projects cannot crowd out the rest; 0 = no cap.
+const hidden = new Map<string, number>();
+if (perProject > 0) {
+  const seen = new Map<string, number>();
+  beads = beads.filter((b) => {
+    const n = (seen.get(b.project) ?? 0) + 1;
+    seen.set(b.project, n);
+    if (n <= perProject) return true;
+    hidden.set(b.project, (hidden.get(b.project) ?? 0) + 1);
+    return false;
+  });
+}
 if (limit > 0) beads = beads.slice(0, limit); // 0 = unlimited, like bd
 
 if (flag("--json")) {
@@ -94,5 +108,6 @@ if (flag("--json")) {
     console.log(`P${b.priority}  ${b.project.padEnd(42)} ${b.id.padEnd(14)} ${isHuman(b) ? "[human] " : ""}${b.title}`);
   }
   console.error(`${beads.length} of ${total} beads (P<=${maxPrio}) from ${projects.length} projects`);
+  if (hidden.size) console.error(`per-project cap ${perProject} hid: ${[...hidden].map(([p, n]) => `${p} +${n}`).join(", ")} (--per-project 0 shows all)`);
 }
 if (failed.length) console.error(`${failed.length} skipped:\n  ${failed.join("\n  ")}`);
