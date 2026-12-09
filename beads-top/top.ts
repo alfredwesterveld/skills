@@ -32,13 +32,20 @@ const limit = opt("--limit", flag("--json") ? 0 : 30);
 // --json defaults to no cap/limit so machine consumers get every bead.
 const perProject = opt("--per-project", flag("--json") ? 0 : 3);
 const home = homedir();
+// Per-machine ignore list: one path per line (~ allowed), # comments.
+const ignoreFile = `${home}/.config/beads-top/ignore`;
+const ignored = new Set(
+  (await Bun.file(ignoreFile).exists() ? await Bun.file(ignoreFile).text() : "")
+    .split("\n").map((l) => l.replace(/#.*/, "").trim()).filter(Boolean)
+    .map((l) => l.replace(/^~(?=\/|$)/, home).replace(/\/$/, "")),
+);
 
 // -I: .beads is often gitignored; fd would skip it otherwise.
 const found = await $`fd -H -I -t d ^\.beads$ ${home} --max-depth 6 -E Library -E node_modules -E .Trash -E .git -E .cache -E .bun -E .cargo`
   .nothrow().quiet().text();
 const dirs = found.split("\n").filter(Boolean)
   .map((p) => dirname(p.replace(/\/$/, "")))
-  .filter((p) => p !== home);
+  .filter((p) => p !== home && !ignored.has(p));
 
 // Dedupe copies/worktrees/snapshots by project_id; prefer a dir that holds the DB,
 // then the most recently written DB (stale copies lose), then shortest path.

@@ -20,7 +20,7 @@ Flags:
 - `--no-human` / `--human-only` — filter `human`-labelled beads
 - `--json` — machine output
 
-Excludes epics. Dedupes copies, worktrees and snapshots by `project_id` in `.beads/metadata.json` (prefers the dir holding the most recently written DB). Unknown flags exit 2. Projects bd cannot read are listed on stderr as "skipped".
+Excludes epics. Dedupes copies, worktrees and snapshots by `project_id` in `.beads/metadata.json` (prefers the dir holding the most recently written DB). Unknown flags exit 2. Projects bd cannot read are listed on stderr as "skipped". To hide a project for good, add its path to `~/.config/beads-top/ignore` (one per line, `~` ok, `#` comments).
 
 Report the output as-is (one line per bead), grouped mentally by P0 first. Do not open each bead unless asked; `bd -C ~/<project> show <id>` for detail.
 
